@@ -9,10 +9,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Prompt:wght@300;400;500;700&display=swap" rel="stylesheet">
     
-    <!-- นำเข้า Firebase SDK -->
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-
     <style>
         :root {
             --bg1: #040816;
@@ -479,6 +475,7 @@
                         <div class="subtitle">ระบบฝึกออกเสียงคำศัพท์ภาษาอังกฤษ สำหรับช่างอิเล็กทรอนิกส์</div>
                     </div>
                 </div>
+                <!-- กำหนดให้ข้อความเริ่มต้นเป็น SYSTEM STARTING -->
                 <div class="live" id="machineStatusUI">SYSTEM STARTING</div>
             </div>
         </div>
@@ -535,23 +532,10 @@
 
     <script>
         // ======================================
-        // 1. ตั้งค่า API และ Firebase
+        // 1. ตั้งค่า API
         // ======================================
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzP1hff3VYxYAhH5kMmApwoR-DJwwOChcgCcHFuLrKOyX-zIFZ3zqJ8WQf2yPURX2s/exec";
         const PASS_REQUIREMENT = 3; 
-
-        const firebaseConfig = {
-            apiKey: "AIzaSyBK9hqf4TBb_ISgEtE5Qu4AjmGHZ5zhShk",
-            authDomain: "engteststation.firebaseapp.com",
-            databaseURL: "https://engteststation-default-rtdb.asia-southeast1.firebasedatabase.app",
-            projectId: "engteststation",
-            storageBucket: "engteststation.firebasestorage.app",
-            messagingSenderId: "719237352141",
-            appId: "1:719237352141:web:04359357c9646c5bcd3784"
-        };
-        
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.database();
 
         // ======================================
         // 2. คลังข้อมูลคำศัพท์ (5 คำ)
@@ -576,7 +560,7 @@
         let isRunning = false;
 
         // ======================================
-        // 3. เริ่มต้นระบบประมวลผลเสียง (ป้องกันจอค้าง)
+        // 3. เริ่มต้นระบบประมวลผลเสียง
         // ======================================
         window.onload = () => {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -634,47 +618,22 @@
                 document.getElementById("status").innerHTML = "ไมโครโฟนมีปัญหา ❌";
                 document.getElementById("status").className = "status fail";
                 document.getElementById("heardText").innerHTML = "ระบบไมค์ถูกขัดจังหวะ ลองกดเริ่มพูดใหม่";
-                document.getElementById("startBtn").disabled = false;
-                document.getElementById("startBtn").innerHTML = "🎤 เริ่มพูดอีกครั้ง";
+                
+                const startBtn = document.getElementById("startBtn");
+                startBtn.disabled = false;
+                startBtn.innerHTML = "🎤 เริ่มพูดอีกครั้ง";
             };
 
+            // แสดงคำถามแรก และเตรียม UI ให้พร้อมใช้งานทันที (แทนที่การรอ Firebase)
             loadQuestion(currentQuestion);
-            monitorMachine(); // เริ่มดึงค่าจาก Firebase ทันที
+            
+            const ui = document.getElementById("machineStatusUI");
+            ui.innerHTML = "MACHINE READY";
+            ui.style.color = "#1dff95";
         };
 
         // ======================================
-        // 4. ระบบจัดการ Firebase และเซ็นเซอร์ตู้
-        // ======================================
-        function monitorMachine() {
-            db.ref('machine/status').on('value', (snap) => {
-                const status = snap.val();
-                const ui = document.getElementById("machineStatusUI");
-                const startBtn = document.getElementById("startBtn");
-
-                if(status === 'ready') {
-                    ui.innerHTML = "MACHINE READY";
-                    ui.style.color = "#1dff95";
-                    
-                    if (!isRunning && currentQuestion < questions.length) {
-                        startBtn.disabled = false;
-                        startBtn.innerHTML = "🎤 เริ่มพูด";
-                    }
-                } else if (status === 'unlocked') {
-                    ui.innerHTML = "MACHINE UNLOCKED";
-                    ui.style.color = "#35d8ff";
-                    startBtn.disabled = true;
-                    startBtn.innerHTML = "🎁 โปรดรับของรางวัลที่ตู้";
-                } else {
-                    ui.innerHTML = "MACHINE BUSY";
-                    ui.style.color = "#ff4d6d";
-                    startBtn.disabled = true;
-                    startBtn.innerHTML = "🔒 รอคิวใช้งานตู้";
-                }
-            });
-        }
-
-        // ======================================
-        // 5. ระบบดำเนินข้อสอบ
+        // 4. ระบบดำเนินข้อสอบ
         // ======================================
         function loadQuestion(index) {
             document.getElementById("questionNumber").innerHTML = "ข้อที่ " + (index + 1) + " / 5";
@@ -686,12 +645,10 @@
             document.getElementById("heardText").innerHTML = "AI พร้อมรับเสียง...";
             document.getElementById("countdown").innerHTML = "10";
             
-            // เปิดให้ปุ่มเริ่มพูดทำงานอีกครั้ง
+            // เปิดให้ปุ่มเริ่มพูดทำงาน
             const startBtn = document.getElementById("startBtn");
-            if (document.getElementById("machineStatusUI").innerHTML === "MACHINE READY") {
-                startBtn.disabled = false;
-                startBtn.innerHTML = "🎤 เริ่มพูด";
-            }
+            startBtn.disabled = false;
+            startBtn.innerHTML = "🎤 เริ่มพูด";
         }
 
         function startRecognition() {
@@ -781,25 +738,18 @@
             startBtn.innerHTML = "✅ จบการทดสอบ";
 
             if (passCount >= PASS_REQUIREMENT) {
-                document.getElementById("status").innerHTML = "🎉 ผ่านเกณฑ์! รับรางวัลที่ตู้ได้เลย";
+                document.getElementById("status").innerHTML = "🎉 ผ่านเกณฑ์ ยอดเยี่ยมมาก!";
                 document.getElementById("status").className = "status pass";
-                
-                db.ref('machine').update({ 
-                    status: 'unlocked',
-                    currentUser: document.getElementById("studentName").value 
-                });
             } else {
                 document.getElementById("status").innerHTML = "❌ คะแนนไม่ถึงเกณฑ์ที่กำหนด";
                 document.getElementById("status").className = "status fail";
-                
-                db.ref('machine').update({ status: 'ready' });
             }
             
             saveScoreToGoogleSheet();
         }
 
         // ======================================
-        // 6. ฟังก์ชันเปรียบเทียบคำ และ บันทึกผล
+        // 5. ฟังก์ชันเปรียบเทียบคำ และ บันทึกผล
         // ======================================
         function similarity(s1, s2) {
             // ปรับปรุงการเปรียบเทียบสำหรับภาษาอังกฤษ (ลบเครื่องหมายวรรคตอนและทำเป็นตัวพิมพ์เล็ก)
